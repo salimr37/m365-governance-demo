@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M365 Multi-Tenant Governance Diagnostic — Northwind Global (Sample)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F4F1EA; --bg-2:#ECE7DC; --card:#FFFFFF;
+    --ink:#161A1D; --ink-2:#3C444A; --ink-3:#727981;
+    --line:#E3DCCD; --line-2:#D6CDBB;
+    --primary:#0E5A54; --primary-2:#13837A; --primary-tint:rgba(14,90,84,.08);
+    --slate:#3E5C76;
+    --good:#2F7D5B; --good-bg:#E7F1EA;
+    --warn:#B5781C; --warn-bg:#F6ECD8;
+    --crit:#B23A3A; --crit-bg:#F6E3E0;
+    --shadow:0 1px 2px rgba(22,26,29,.04),0 6px 22px -10px rgba(22,26,29,.16);
+    --shadow-sm:0 1px 2px rgba(22,26,29,.05);
+    --sans:'Hanken Grotesk',ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --serif:'Fraunces',Georgia,"Times New Roman",serif;
+    --mono:'IBM Plex Mono',ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--sans); color:var(--ink); background:var(--bg);
+    background-image:
+      linear-gradient(rgba(214,205,187,.30) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(214,205,187,.30) 1px,transparent 1px);
+    background-size:38px 38px; background-position:-1px -1px;
+    -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums;
+    line-height:1.45;
+  }
+  .wrap{max-width:1240px; margin:0 auto; padding:0 28px}
+
+  /* ---------- Header ---------- */
+  header.topbar{border-bottom:1px solid var(--line-2); background:rgba(244,241,234,.86); backdrop-filter:blur(6px); position:sticky; top:0; z-index:20}
+  .topbar-inner{display:flex; align-items:flex-start; justify-content:space-between; gap:24px; padding:18px 0 16px}
+  .brand-eyebrow{font:500 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--primary); display:flex; align-items:center; gap:9px}
+  .brand-eyebrow .dot{width:7px; height:7px; border-radius:50%; background:var(--primary); box-shadow:0 0 0 3px var(--primary-tint)}
+  h1.title{font:600 27px/1.1 var(--serif); margin:9px 0 4px; letter-spacing:-.01em}
+  .subtitle{font-size:13.5px; color:var(--ink-2)}
+  .subtitle b{color:var(--ink); font-weight:600}
+  .meta-right{text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:8px; padding-top:2px}
+  .pill{display:inline-flex; align-items:center; gap:7px; font:500 11px/1 var(--mono); letter-spacing:.04em; text-transform:uppercase; padding:6px 11px; border-radius:999px; border:1px solid var(--line-2); color:var(--ink-2); background:var(--card)}
+  .pill.sample{color:var(--warn); border-color:#E7CE9C; background:var(--warn-bg)}
+  .meta-line{font:400 12px/1.5 var(--mono); color:var(--ink-3)}
+  .meta-line b{color:var(--ink-2); font-weight:500}
+
+  /* ---------- Tabs ---------- */
+  nav.tabs{display:flex; gap:2px; border-bottom:1px solid var(--line-2); margin-top:2px; overflow-x:auto}
+  .tab-btn{appearance:none; border:0; background:transparent; font-family:var(--sans); font-size:13.5px; font-weight:600; color:var(--ink-3); padding:13px 16px 12px; cursor:pointer; position:relative; white-space:nowrap; letter-spacing:.005em; transition:color .15s}
+  .tab-btn:hover{color:var(--ink-2)}
+  .tab-btn[aria-selected="true"]{color:var(--primary)}
+  .tab-btn[aria-selected="true"]::after{content:""; position:absolute; left:12px; right:12px; bottom:-1px; height:2.5px; background:var(--primary); border-radius:2px}
+  .tab-num{font:500 10px/1 var(--mono); color:var(--ink-3); margin-right:7px; opacity:.8}
+
+  main{padding:26px 0 10px}
+  .panel-head{margin:6px 0 18px}
+  .panel-head h2{font:600 18px/1.2 var(--serif); margin:0 0 3px; letter-spacing:-.005em}
+  .panel-head p{margin:0; font-size:13px; color:var(--ink-3); max-width:62ch}
+
+  .tab-panel{display:none; animation:fade .4s ease both}
+  .tab-panel.active{display:block}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+  @keyframes rise{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+
+  /* ---------- Cards / grid ---------- */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:13px; box-shadow:var(--shadow-sm)}
+  .card.pad{padding:18px 19px}
+  .grid{display:grid; gap:16px}
+  .kpis{grid-template-columns:repeat(6,1fr); margin-bottom:16px}
+  @media(max-width:1080px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{padding:15px 16px 14px; display:flex; flex-direction:column; gap:8px; opacity:0; animation:rise .5s ease forwards}
+  .kpi .lbl{font:600 10.5px/1.2 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--ink-3)}
+  .kpi .val{font:700 28px/1 var(--sans); letter-spacing:-.02em}
+  .kpi .val .unit{font-size:14px; font-weight:600; color:var(--ink-3); margin-left:2px}
+  .kpi .foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:1px}
+  .delta{font:600 12px/1 var(--sans); display:inline-flex; align-items:center; gap:3px}
+  .delta.up{color:var(--good)} .delta.down-good{color:var(--good)} .delta.down-bad{color:var(--crit)} .delta.flat{color:var(--ink-3)}
+  .kpi .sub{font-size:11px; color:var(--ink-3)}
+  .microbar{height:5px; border-radius:99px; background:var(--bg-2); overflow:hidden}
+  .microbar > i{display:block; height:100%; border-radius:99px; background:var(--primary)}
+
+  .cols{display:grid; gap:16px}
+  .c-2{grid-template-columns:1.55fr 1fr}
+  .c-2b{grid-template-columns:1fr 1.3fr}
+  @media(max-width:900px){.c-2,.c-2b{grid-template-columns:1fr}}
+
+  .card-h{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px}
+  .card-h h3{font:600 14.5px/1.2 var(--sans); margin:0; letter-spacing:.005em}
+  .card-h .hint{font:400 11px/1.3 var(--mono); color:var(--ink-3)}
+
+  /* ---------- framework bars ---------- */
+  .fwbar{display:grid; grid-template-columns:140px 1fr 46px; align-items:center; gap:12px; padding:9px 0}
+  .fwbar + .fwbar{border-top:1px solid var(--line)}
+  .fwbar .nm{font-weight:600; font-size:13px}
+  .fwbar .nm span{display:block; font:400 10.5px/1.3 var(--mono); color:var(--ink-3); margin-top:1px; text-transform:none; letter-spacing:0}
+  .bar{height:9px; border-radius:99px; background:var(--bg-2); overflow:hidden; position:relative}
+  .bar > i{display:block; height:100%; border-radius:99px; transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  .bar.good > i{background:var(--good)} .bar.warn > i{background:var(--warn)} .bar.crit > i{background:var(--crit)} .bar.primary > i{background:var(--primary)}
+  .pct{font:600 13px/1 var(--sans); text-align:right}
+
+  /* ---------- estate strip ---------- */
+  .estate{display:flex; flex-wrap:wrap; gap:0; border:1px solid var(--line); border-radius:13px; background:var(--card); box-shadow:var(--shadow-sm); overflow:hidden; margin-top:16px}
+  .estate .e{flex:1 1 0; min-width:120px; padding:13px 17px; border-left:1px solid var(--line)}
+  .estate .e:first-child{border-left:0}
+  .estate .e .n{font:700 19px/1 var(--sans); letter-spacing:-.01em}
+  .estate .e .t{font:600 10.5px/1.2 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3); margin-top:5px}
+
+  /* ---------- triggers ---------- */
+  .trigger{display:flex; gap:13px; padding:13px 0}
+  .trigger + .trigger{border-top:1px solid var(--line)}
+  .sev{flex:0 0 auto; align-self:flex-start; font:600 9.5px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:5px 8px; border-radius:6px}
+  .sev.crit{background:var(--crit-bg); color:var(--crit)} .sev.high{background:var(--warn-bg); color:var(--warn)} .sev.med{background:var(--bg-2); color:var(--ink-2)}
+  .trigger .body{flex:1; min-width:0}
+  .trigger .t-top{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
+  .trigger .t-name{font-weight:600; font-size:13px}
+  .trigger .t-thr{font:500 11px/1 var(--mono); color:var(--ink-3); white-space:nowrap}
+  .trigger .t-thr b{color:var(--crit); font-weight:600}
+  .trigger .t-loc{font:500 11px/1 var(--mono); color:var(--ink-3); margin-top:3px}
+  .trigger .t-act{font-size:12px; color:var(--ink-2); margin-top:5px}
+  .trigger .t-act::before{content:"→ "; color:var(--primary); font-weight:700}
+
+  /* ---------- radar ---------- */
+  .radar-wrap{display:flex; flex-direction:column; align-items:center}
+  .legend{display:flex; gap:18px; margin-top:6px; font-size:12px; color:var(--ink-2)}
+  .legend i{display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px}
+
+  /* ---------- NIST functions ---------- */
+  .nist{display:grid; grid-template-columns:repeat(3,1fr); gap:13px}
+  @media(max-width:560px){.nist{grid-template-columns:repeat(2,1fr)}}
+  .nfn{padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg)}
+  .nfn .fn{font:600 11px/1.2 var(--mono); letter-spacing:.05em; text-transform:uppercase; color:var(--ink-2)}
+  .nfn .fv{font:700 20px/1 var(--sans); margin:7px 0 8px; letter-spacing:-.01em}
+
+  /* ---------- tables ---------- */
+  table{width:100%; border-collapse:collapse; font-size:13px}
+  thead th{text-align:left; font:600 10.5px/1.2 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3); padding:0 12px 9px; border-bottom:1px solid var(--line-2)}
+  tbody td{padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:middle}
+  tbody tr:last-child td{border-bottom:0}
+  td .cn{font-weight:600}
+  .chip{display:inline-flex; align-items:center; gap:6px; font:600 11px/1 var(--sans); padding:5px 9px; border-radius:7px}
+  .chip.crit{background:var(--crit-bg); color:var(--crit)} .chip.high{background:var(--warn-bg); color:var(--warn)} .chip.med{background:var(--bg-2); color:var(--ink-2)} .chip.good{background:var(--good-bg); color:var(--good)}
+  .tag{font:500 11px/1 var(--mono); color:var(--ink-2); background:var(--bg-2); padding:4px 8px; border-radius:6px; white-space:nowrap}
+
+  /* ---------- tenant matrix ---------- */
+  .tenants{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:16px}
+  @media(max-width:980px){.tenants{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:520px){.tenants{grid-template-columns:1fr}}
+  .tcard{padding:15px 16px; position:relative; overflow:hidden}
+  .tcard::before{content:""; position:absolute; left:0; top:0; bottom:0; width:4px}
+  .tcard.good::before{background:var(--good)} .tcard.warn::before{background:var(--warn)} .tcard.crit::before{background:var(--crit)}
+  .tcard .tn{font-weight:700; font-size:14.5px; letter-spacing:-.005em}
+  .tcard .tr{font:500 10.5px/1.2 var(--mono); letter-spacing:.04em; text-transform:uppercase; color:var(--ink-3); margin-top:3px}
+  .tcard .tscore{display:flex; align-items:baseline; gap:6px; margin:13px 0 11px}
+  .tcard .tscore b{font:700 26px/1 var(--sans); letter-spacing:-.02em}
+  .tcard .tscore span{font:500 12px/1 var(--mono); color:var(--ink-3)}
+  .trow{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; padding:4px 0}
+  .trow .k{color:var(--ink-3)} .trow .v{font-weight:600}
+  .trow .v.crit{color:var(--crit)} .trow .v.warn{color:var(--warn)} .trow .v.good{color:var(--good)}
+
+  /* ---------- drift matrix ---------- */
+  .matrix{overflow-x:auto}
+  table.mx td, table.mx th{text-align:center}
+  table.mx td:first-child, table.mx th:first-child{text-align:left}
+  .cell{display:inline-block; width:100%; font:600 11px/1 var(--sans); padding:6px 4px; border-radius:6px}
+  .cell.ok{background:var(--good-bg); color:var(--good)} .cell.dr{background:var(--warn-bg); color:var(--warn)} .cell.cr{background:var(--crit-bg); color:var(--crit)}
+
+  /* ---------- roadmap gantt ---------- */
+  .gantt{position:relative}
+  .gantt .axis{display:grid; grid-template-columns:200px 1fr; align-items:center; margin-bottom:6px}
+  .gantt .axis .ticks{display:flex; justify-content:space-between; position:relative}
+  .gantt .axis .ticks span{font:500 10.5px/1 var(--mono); color:var(--ink-3)}
+  .phase-bands{position:absolute; left:200px; right:0; top:24px; bottom:14px; display:flex; pointer-events:none; z-index:0}
+  .phase-bands .pb{height:100%}
+  .phase-bands .pb.p1{background:rgba(14,90,84,.045)} .phase-bands .pb.p2{background:rgba(62,92,118,.05)} .phase-bands .pb.p3{background:rgba(181,120,28,.05)}
+  .grow{display:grid; grid-template-columns:200px 1fr; align-items:center; gap:0; position:relative; z-index:1; padding:5px 0}
+  .grow .glabel{font-size:12.5px; font-weight:600; padding-right:14px}
+  .grow .glabel small{display:block; font:400 10px/1.3 var(--mono); color:var(--ink-3); font-weight:400}
+  .track{position:relative; height:24px}
+  .gbar{position:absolute; top:3px; height:18px; border-radius:6px; display:flex; align-items:center; padding:0 9px; font:600 10.5px/1 var(--sans); color:#fff; white-space:nowrap; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .gbar.p1{background:var(--primary)} .gbar.p2{background:var(--slate)} .gbar.p3{background:var(--warn)}
+  .phase-legend{display:flex; gap:18px; margin-top:14px; flex-wrap:wrap; font-size:12px; color:var(--ink-2)}
+  .phase-legend i{display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px}
+
+  /* ---------- OKRs ---------- */
+  .okrs{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+  @media(max-width:900px){.okrs{grid-template-columns:1fr}}
+  .okr .otop{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:13px}
+  .okr .obj{font-weight:600; font-size:13.5px; line-height:1.35}
+  .okr .oatt{flex:0 0 auto; text-align:right}
+  .okr .oatt b{font:700 19px/1 var(--sans); letter-spacing:-.01em} .okr .oatt small{display:block; font:600 9px/1 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--ink-3); margin-top:3px}
+  .kr{margin:10px 0}
+  .kr .krt{display:flex; justify-content:space-between; gap:8px; font-size:11.5px; margin-bottom:5px}
+  .kr .krt .kk{color:var(--ink-2)} .kr .krt .kv{font:500 11px/1 var(--mono); color:var(--ink-3)}
+
+  /* ---------- investment ---------- */
+  .invest{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:16px}
+  @media(max-width:900px){.invest{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:480px){.invest{grid-template-columns:1fr}}
+  .istat{padding:15px 16px}
+  .istat .il{font:600 10px/1.2 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3)}
+  .istat .iv{font:700 23px/1 var(--sans); letter-spacing:-.02em; margin:9px 0 5px}
+  .istat .iv.accent{color:var(--primary)} .istat .iv.good{color:var(--good)}
+  .istat .ic{font-size:11.5px; color:var(--ink-3)}
+  .valuebar{display:flex; flex-direction:column; gap:14px; margin-top:4px}
+  .vb-row{display:grid; grid-template-columns:128px 1fr 86px; align-items:center; gap:13px}
+  .vb-row .vbl{font-size:12.5px; font-weight:600}
+  .vb-row .vbtrack{height:22px; border-radius:7px; background:var(--bg-2); overflow:hidden}
+  .vb-row .vbtrack > i{display:block; height:100%; border-radius:7px}
+  .vb-row .vbtrack > i.cost{background:var(--slate)} .vb-row .vbtrack > i.value{background:var(--good)}
+  .vb-row .vbn{font:600 13px/1 var(--sans); text-align:right}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line-2); margin-top:30px; padding:20px 0 34px; color:var(--ink-3)}
+  .foot-inner{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px}
+  .foot-inner .fl{font:400 11.5px/1.5 var(--mono)}
+  .foot-inner .fl b{color:var(--ink-2); font-weight:500}
+  .foot-note{font-size:11px; max-width:60ch}
+  svg{display:block; width:100%; height:auto}
+  .muted{color:var(--ink-3)}
+
+  /* ---------- print / Save-as-PDF (reveals all tabs as multi-page) ---------- */
+  @media print{
+    @page{ size:A4 portrait; margin:13mm; }
+    html,body{ background:#fff !important; }
+    body{ background-image:none !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact; }
+    .wrap{ max-width:none; padding:0 }
+    header.topbar{ position:static !important; background:#fff !important; backdrop-filter:none }
+    nav.tabs{ display:none !important }
+    main{ padding:10px 0 0 }
+    .tab-panel{ display:block !important; animation:none !important }
+    .tab-panel + .tab-panel{ break-before:page; page-break-before:always }
+    .tab-panel > .panel-head{ break-after:avoid }
+    .card,.kpi,.tcard,.istat,.nfn,.trigger,.grow,.okr,table,.estate,.cols.c-2,.cols.c-2b{ break-inside:avoid }
+    .kpi{ opacity:1 !important; transform:none !important }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="topbar-inner">
+      <div>
+        <div class="brand-eyebrow"><span class="dot"></span> Microsoft 365 Governance &amp; Compliance · Diagnostic</div>
+        <h1 class="title">Multi-Tenant Governance Diagnostic</h1>
+        <div class="subtitle">Client: <b>Northwind Global</b> &nbsp;·&nbsp; 10-week diagnostic aligned to ISO 27001 / 27701 / 42001 &amp; NIST CSF 2.0 &nbsp;·&nbsp; diagnostic only — no tool implementation</div>
+      </div>
+      <div class="meta-right">
+        <span class="pill sample">Illustrative · mock data</span>
+        <div class="meta-line">As of <b>Week 7 of 10</b></div>
+        <div class="meta-line">Scope: <b>4 tenants</b> · <b>12,400</b> users</div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview"><span class="tab-num">01</span>Executive Overview</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="frameworks"><span class="tab-num">02</span>Framework Compliance</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="tenants"><span class="tab-num">03</span>Multi-Tenant Governance</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="roadmap"><span class="tab-num">04</span>Roadmap &amp; Investment</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+  <!-- ============ TAB 1: OVERVIEW ============ -->
+  <section class="tab-panel active" data-panel="overview">
+    <div class="panel-head">
+      <h2>Executive posture at a glance</h2>
+      <p>Quantified governance maturity, audit readiness and risk exposure across the four-tenant estate, with live intervention triggers breaching policy thresholds.</p>
+    </div>
+
+    <div class="grid kpis" id="kpiStrip"></div>
+
+    <div class="cols c-2">
+      <div class="card pad">
+        <div class="card-h">
+          <h3>Quantified risk exposure — 18-month projection</h3>
+          <span class="hint">CA$M · annualized</span>
+        </div>
+        <div id="riskChart"></div>
+      </div>
+      <div class="card pad">
+        <div class="card-h">
+          <h3>Framework posture</h3>
+          <span class="hint">control coverage</span>
+        </div>
+        <div id="fwSummary"></div>
+      </div>
+    </div>
+
+    <div class="estate" id="estateStrip"></div>
+
+    <div style="margin-top:16px" class="card pad">
+      <div class="card-h">
+        <h3>Active intervention triggers</h3>
+        <span class="hint">5 breached · 2 critical · live thresholds</span>
+      </div>
+      <div id="triggerList"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: FRAMEWORKS ============ -->
+  <section class="tab-panel" data-panel="frameworks">
+    <div class="panel-head">
+      <h2>Framework compliance &amp; control maturity</h2>
+      <p>Current vs. target maturity across control domains, mapped to ISO 27001 (ISMS), ISO 27701 (privacy), ISO 42001 (AI management) and the NIST Cybersecurity Framework 2.0.</p>
+    </div>
+
+    <div class="cols c-2b">
+      <div class="card pad">
+        <div class="card-h"><h3>Control-domain maturity</h3><span class="hint">current vs. target · 0–100</span></div>
+        <div class="radar-wrap">
+          <div id="radarChart" style="max-width:420px;width:100%"></div>
+          <div class="legend">
+            <span><i style="background:var(--primary)"></i>Current state</span>
+            <span><i style="background:var(--slate)"></i>18-month target</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card pad" style="margin-bottom:16px">
+          <div class="card-h"><h3>Coverage by framework</h3><span class="hint">% of mapped controls met</span></div>
+          <div id="fwDetail"></div>
+        </div>
+        <div class="card pad">
+          <div class="card-h"><h3>NIST CSF 2.0 — by function</h3><span class="hint">6 functions</span></div>
+          <div class="nist" id="nistGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card pad" style="margin-top:16px">
+      <div class="card-h"><h3>Priority control gaps</h3><span class="hint">ranked by residual risk</span></div>
+      <table>
+        <thead><tr><th>Control</th><th>Framework</th><th>Severity</th><th>Status</th></tr></thead>
+        <tbody id="gapRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: TENANTS ============ -->
+  <section class="tab-panel" data-panel="tenants">
+    <div class="panel-head">
+      <h2>Cross-tenant decision clarity — global vs. local</h2>
+      <p>Per-tenant governance scoring and drift from the global policy baseline. The recently acquired Contoso tenant is unmanaged and is the primary onboarding target for multi-tenant governance (MTG).</p>
+    </div>
+
+    <div class="tenants" id="tenantCards"></div>
+
+    <div class="cols c-2b">
+      <div class="card pad">
+        <div class="card-h"><h3>Policy drift vs. global baseline</h3><span class="hint">0% = fully aligned</span></div>
+        <div id="driftBars"></div>
+      </div>
+      <div class="card pad">
+        <div class="card-h"><h3>Policy alignment matrix</h3><span class="hint">global baseline → per tenant</span></div>
+        <div class="matrix">
+          <table class="mx">
+            <thead><tr><th>Policy area</th><th>EMEA</th><th>APAC</th><th>Contoso</th></tr></thead>
+            <tbody id="matrixRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card pad" style="margin-top:16px">
+      <div class="card-h"><h3>Cross-tenant findings</h3><span class="hint">consistency &amp; ownership</span></div>
+      <div id="findingList"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4: ROADMAP & INVESTMENT ============ -->
+  <section class="tab-panel" data-panel="roadmap">
+    <div class="panel-head">
+      <h2>0–18 month phased roadmap &amp; investment case</h2>
+      <p>Three sequenced phases from foundation to optimization, with the strategic objectives (OKRs) and investment case that justify the program.</p>
+    </div>
+
+    <div class="card pad">
+      <div class="card-h"><h3>Phased delivery roadmap</h3><span class="hint">months 0 → 18</span></div>
+      <div class="gantt" id="gantt"></div>
+      <div class="phase-legend">
+        <span><i style="background:var(--primary)"></i>Phase 1 · Foundation (0–3 mo)</span>
+        <span><i style="background:var(--slate)"></i>Phase 2 · Unify &amp; Enforce (3–9 mo)</span>
+        <span><i style="background:var(--warn)"></i>Phase 3 · Optimize &amp; Scale (9–18 mo)</span>
+      </div>
+    </div>
+
+    <div class="panel-head" style="margin-top:26px"><h2 style="font-size:16px">Strategic objectives</h2></div>
+    <div class="okrs" id="okrGrid"></div>
+
+    <div class="panel-head" style="margin-top:26px"><h2 style="font-size:16px">Investment case</h2></div>
+    <div class="invest" id="investStrip"></div>
+    <div class="card pad">
+      <div class="card-h"><h3>Cost vs. 3-year value</h3><span class="hint">CA$ · cumulative</span></div>
+      <div class="valuebar" id="valueBars"></div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div class="fl">Prepared by <b>Salim Rashid</b> · Sample diagnostic dashboard · M365 multi-tenant governance</div>
+    <div class="foot-note muted">Illustrative mock data for demonstration purposes only. "Northwind Global" and "Contoso" are fictional entities; figures do not represent any actual client or engagement.</div>
+  </div>
+</footer>
+
+<script>
+/* ---------------- mock data ---------------- */
+const DATA = {
+  kpis:[
+    {lbl:"Governance Maturity", val:"3.2", unit:"/5.0", bar:64, delta:"+0.4", dir:"up", sub:"weighted across 4 tenants"},
+    {lbl:"Audit Readiness", val:"74", unit:"%", bar:74, delta:"+12 pts", dir:"up", sub:"ISO + NIST evidence"},
+    {lbl:"Risk Exposure", val:"CA$4.2M", unit:"", bar:null, delta:"−CA$1.1M", dir:"down-good", sub:"vs. CA$5.3M baseline"},
+    {lbl:"Policy Enforcement", val:"81", unit:"%", bar:81, delta:"+9 pts", dir:"up", sub:"coverage across tenants"},
+    {lbl:"Intervention Triggers", val:"5", unit:"", bar:null, delta:"2 critical", dir:"flat", sub:"live thresholds breached"},
+    {lbl:"Tenants in Scope", val:"4", unit:"", bar:null, delta:"1 unmanaged", dir:"flat", sub:"global vs. local"},
+  ],
+  risk:{ months:[0,3,6,9,12,18], values:[4.2,3.5,2.8,2.2,1.7,1.3] },
+  fw:[
+    {nm:"ISO 27001", sub:"ISMS · Annex A", cov:79, cls:"warn", met:"74 / 93 controls"},
+    {nm:"ISO 27701", sub:"Privacy · PIMS", cov:68, cls:"warn", met:"PII processing"},
+    {nm:"ISO 42001", sub:"AI Management", cov:41, cls:"crit", met:"AI governance"},
+    {nm:"NIST CSF 2.0", sub:"6 functions", cov:73, cls:"warn", met:"Govern → Recover"},
+  ],
+  estate:[
+    {n:"12,400", t:"Users"},{n:"45,200", t:"Sites"},{n:"2.3M", t:"Files"},
+    {n:"184K", t:"Sensitive items"},{n:"9,100", t:"Guest accounts"},{n:"312", t:"Teams w/o owner"},
+  ],
+  triggers:[
+    {sev:"crit", name:"External anonymous-sharing spike", thr:"340 / 100", loc:"Tenant: Contoso · last 7 days", act:"Enforce global sharing policy; revoke anonymous links; require sign-in."},
+    {sev:"crit", name:"Unmanaged tenant in MTG scope", thr:"not enrolled", loc:"Tenant: Contoso · cross-tenant governance", act:"Onboard to multi-tenant governance; apply baseline policy set."},
+    {sev:"high", name:"Stale privileged guest access", thr:"2,740 / 0", loc:"All tenants · inactive >90 days", act:"Trigger access review; enable lifecycle expiry on guest accounts."},
+    {sev:"high", name:"Copilot surfacing unlabeled content", thr:"3 tenants", loc:"AI agents · sensitive data lifecycle", act:"Restrict via sensitivity labels; apply ISO 42001 AI access controls."},
+    {sev:"med", name:"Retention coverage gap", thr:"38% uncovered", loc:"EMEA + APAC sites", act:"Apply retention labels and lifecycle policy to in-scope sites."},
+  ],
+  radar:{
+    axes:["Identity &\nAccess","Data\nProtection","Information\nGovernance","Privacy\n(27701)","AI Governance\n(42001)","Threat\nProtection"],
+    current:[78,72,66,68,41,80],
+    target:[95,92,90,90,88,93],
+  },
+  nist:[
+    {fn:"Govern", v:70, cls:"warn"},{fn:"Identify", v:78, cls:"warn"},{fn:"Protect", v:76, cls:"warn"},
+    {fn:"Detect", v:69, cls:"warn"},{fn:"Respond", v:67, cls:"crit"},{fn:"Recover", v:72, cls:"warn"},
+  ],
+  gaps:[
+    {c:"AI risk &amp; impact assessment", f:"ISO 42001 A.6", sev:"crit", st:"Not started", stc:"crit"},
+    {c:"Anonymous external sharing controls", f:"NIST PR.AA", sev:"crit", st:"In progress", stc:"high"},
+    {c:"Records retention schedule", f:"ISO 27001 A.5.33", sev:"high", st:"In progress", stc:"high"},
+    {c:"DPIA for AI / Copilot features", f:"ISO 27701 / 42001", sev:"high", st:"Not started", stc:"crit"},
+    {c:"Data classification scheme", f:"ISO 27001 A.5.12", sev:"high", st:"In progress", stc:"high"},
+    {c:"Privileged access review cadence", f:"ISO 27001 A.8.2", sev:"med", st:"On track", stc:"good"},
+  ],
+  tenants:[
+    {id:"NW-GLOBAL", nm:"Northwind Global", role:"Global baseline", score:"3.8", cls:"good",
+      rows:[["Policy drift","0%","good"],["Data residency","Compliant","good"],["Label coverage","88%","good"],["Sharing risk","Low","good"]]},
+    {id:"NW-EMEA", nm:"Northwind EMEA", role:"Regional", score:"3.3", cls:"warn",
+      rows:[["Policy drift","14%","warn"],["Data residency","Compliant","good"],["Label coverage","79%","warn"],["Sharing risk","Moderate","warn"]]},
+    {id:"NW-APAC", nm:"Northwind APAC", role:"Regional", score:"3.0", cls:"warn",
+      rows:[["Policy drift","21%","warn"],["Data residency","Review","warn"],["Label coverage","71%","warn"],["Sharing risk","Moderate","warn"]]},
+    {id:"CONTOSO", nm:"Contoso", role:"Acquired · unmanaged", score:"2.1", cls:"crit",
+      rows:[["Policy drift","43%","crit"],["Data residency","Non-compliant","crit"],["Label coverage","38%","crit"],["Sharing risk","High","crit"]]},
+  ],
+  drift:[
+    {nm:"Northwind EMEA", v:14, cls:"warn"},
+    {nm:"Northwind APAC", v:21, cls:"warn"},
+    {nm:"Contoso (acquired)", v:43, cls:"crit"},
+  ],
+  matrix:[
+    {area:"Conditional Access", cells:["ok","ok","cr"]},
+    {area:"DLP policy set", cells:["dr","dr","cr"]},
+    {area:"Retention & lifecycle", cells:["dr","cr","cr"]},
+    {area:"Sensitivity labeling", cells:["ok","dr","cr"]},
+    {area:"External sharing", cells:["dr","dr","cr"]},
+    {area:"Guest governance", cells:["ok","dr","cr"]},
+  ],
+  findings:[
+    {sev:"crit", name:"Contoso missing Conditional Access baseline", act:"No MFA enforcement on 4 admin roles; no sign-in risk policy."},
+    {sev:"high", name:"Inconsistent DLP across estate", act:"Three divergent DLP policy sets across four tenants; no shared baseline."},
+    {sev:"high", name:"Conflicting retention creates legal-hold ambiguity", act:"EMEA 7-year vs. global 5-year retention; reconcile to a single schedule."},
+    {sev:"med", name:"Naming & lifecycle standards absent in APAC", act:"No group naming policy or expiration; sprawl risk on Teams/sites."},
+  ],
+  gantt:{
+    rows:[
+      {label:"Tenant inventory & MTG onboarding", sub:"Phase 1", start:0, dur:3, p:"p1"},
+      {label:"Data classification & labeling", sub:"Phase 1–2", start:1, dur:5, p:"p1"},
+      {label:"Unified policy baseline", sub:"Phase 2", start:3, dur:4, p:"p2"},
+      {label:"Privacy controls (ISO 27701)", sub:"Phase 2", start:4, dur:4, p:"p2"},
+      {label:"AI governance (ISO 42001 / Copilot)", sub:"Phase 2–3", start:5, dur:6, p:"p2"},
+      {label:"Lifecycle & retention automation", sub:"Phase 3", start:9, dur:5, p:"p3"},
+      {label:"Continuous audit & monitoring", sub:"Phase 3", start:10, dur:6, p:"p3"},
+      {label:"Risk-quantification model", sub:"Phase 3", start:12, dur:6, p:"p3"},
+    ]
+  },
+  okrs:[
+    {obj:"Achieve audit-ready posture across all tenants", att:58, krs:[
+      {k:"ISO 27001 coverage", from:79, to:95, now:79, unit:"%"},
+      {k:"Audit readiness", from:74, to:100, now:74, unit:"%"},
+      {k:"Evidence automation", from:40, to:90, now:52, unit:"%"},
+    ]},
+    {obj:"Reduce quantified risk exposure below CA$1.5M", att:46, krs:[
+      {k:"Risk exposure (CA$M)", from:5.3, to:1.3, now:4.2, unit:"M", inv:true},
+      {k:"Critical triggers", from:4, to:0, now:2, unit:"", inv:true},
+      {k:"Ext. sharing incidents", from:100, to:20, now:64, unit:"%", inv:true},
+    ]},
+    {obj:"Establish unified AI & data governance", att:52, krs:[
+      {k:"ISO 42001 controls", from:41, to:88, now:41, unit:"%"},
+      {k:"Avg label coverage", from:64, to:90, now:69, unit:"%"},
+      {k:"MTG tenant coverage", from:75, to:100, now:75, unit:"%"},
+    ]},
+  ],
+  invest:[
+    {l:"Program investment", v:"CA$1.85M", c:"18-month delivery", cls:""},
+    {l:"Risk reduction", v:"−CA$2.9M", c:"4.2M → 1.3M exposure", cls:"good"},
+    {l:"Operational savings", v:"CA$0.9M/yr", c:"automation + reclamation", cls:"good"},
+    {l:"Payback period", v:"~14 mo", c:"breakeven point", cls:"accent"},
+    {l:"3-year ROI", v:"~185%", c:"net of investment", cls:"accent"},
+  ],
+  value:[
+    {lbl:"Program cost", pct:35, n:"CA$1.85M", cls:"cost"},
+    {lbl:"3-year value", pct:100, n:"CA$5.3M", cls:"value"},
+  ],
+};
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const el = (t,c,h)=>{const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;};
+
+/* ---------------- KPI strip ---------------- */
+(function(){
+  const wrap = $("#kpiStrip");
+  DATA.kpis.forEach((k,i)=>{
+    const arrow = k.dir==="up"?"▲":(k.dir==="down-good"||k.dir==="down-bad")?"▼":"●";
+    const micro = k.bar!=null ? `<div class="microbar"><i style="width:0%" data-w="${k.bar}"></i></div>` :
+      `<div class="sub">${k.sub}</div>`;
+    const sub = k.bar!=null ? `<div class="sub">${k.sub}</div>` : "";
+    const card = el("div","card kpi",
+      `<div class="lbl">${k.lbl}</div>
+       <div class="val">${k.val}<span class="unit">${k.unit}</span></div>
+       <div class="foot"><span class="delta ${k.dir}">${arrow} ${k.delta}</span></div>
+       ${micro}${sub}`);
+    card.style.animationDelay=(i*60)+"ms";
+    wrap.appendChild(card);
+  });
+})();
+
+/* ---------------- framework summary + detail ---------------- */
+function fwBars(target){
+  const c = $(target);
+  DATA.fw.forEach(f=>{
+    const row = el("div","fwbar",
+      `<div class="nm">${f.nm}<span>${f.sub}</span></div>
+       <div class="bar ${f.cls}"><i style="width:0%" data-w="${f.cov}"></i></div>
+       <div class="pct">${f.cov}%</div>`);
+    c.appendChild(row);
+  });
+}
+fwBars("#fwSummary");
+(function(){ // detail variant w/ met text
+  const c=$("#fwDetail");
+  DATA.fw.forEach(f=>{
+    const row=el("div","fwbar",
+      `<div class="nm">${f.nm}<span>${f.met}</span></div>
+       <div class="bar ${f.cls}"><i style="width:0%" data-w="${f.cov}"></i></div>
+       <div class="pct">${f.cov}%</div>`);
+    c.appendChild(row);
+  });
+})();
+
+/* ---------------- estate ---------------- */
+(function(){
+  const c=$("#estateStrip");
+  DATA.estate.forEach(e=> c.appendChild(el("div","e",`<div class="n">${e.n}</div><div class="t">${e.t}</div>`)));
+})();
+
+/* ---------------- triggers ---------------- */
+(function(){
+  const c=$("#triggerList");
+  DATA.triggers.forEach(t=>{
+    const sevTxt = t.sev==="crit"?"Critical":t.sev==="high"?"High":"Medium";
+    c.appendChild(el("div","trigger",
+      `<span class="sev ${t.sev}">${sevTxt}</span>
+       <div class="body">
+         <div class="t-top"><span class="t-name">${t.name}</span><span class="t-thr">actual / threshold <b>${t.thr}</b></span></div>
+         <div class="t-loc">${t.loc}</div>
+         <div class="t-act">${t.act}</div>
+       </div>`));
+  });
+})();
+
+/* ---------------- NIST grid ---------------- */
+(function(){
+  const c=$("#nistGrid");
+  DATA.nist.forEach(n=>{
+    c.appendChild(el("div","nfn",
+      `<div class="fn">${n.fn}</div>
+       <div class="fv">${n.v}<span style="font-size:12px;color:var(--ink-3)">%</span></div>
+       <div class="bar ${n.cls}"><i style="width:0%" data-w="${n.v}"></i></div>`));
+  });
+})();
+
+/* ---------------- gaps ---------------- */
+(function(){
+  const c=$("#gapRows");
+  DATA.gaps.forEach(g=>{
+    const sevTxt=g.sev==="crit"?"Critical":g.sev==="high"?"High":"Medium";
+    c.appendChild(el("tr",null,
+      `<td><span class="cn">${g.c}</span></td>
+       <td><span class="tag">${g.f}</span></td>
+       <td><span class="chip ${g.sev}">${sevTxt}</span></td>
+       <td><span class="chip ${g.stc}">${g.st}</span></td>`));
+  });
+})();
+
+/* ---------------- tenant cards ---------------- */
+(function(){
+  const c=$("#tenantCards");
+  DATA.tenants.forEach(t=>{
+    let rows="";
+    t.rows.forEach(r=> rows+=`<div class="trow"><span class="k">${r[0]}</span><span class="v ${r[2]}">${r[1]}</span></div>`);
+    c.appendChild(el("div",`card tcard ${t.cls}`,
+      `<div class="tn">${t.nm}</div><div class="tr">${t.role} · ${t.id}</div>
+       <div class="tscore"><b>${t.score}</b><span>/ 5.0 maturity</span></div>${rows}`));
+  });
+})();
+
+/* ---------------- drift bars ---------------- */
+(function(){
+  const c=$("#driftBars");
+  DATA.drift.forEach(d=>{
+    c.appendChild(el("div","fwbar",
+      `<div class="nm" style="text-transform:none">${d.nm}</div>
+       <div class="bar ${d.cls}"><i style="width:0%" data-w="${d.v}"></i></div>
+       <div class="pct">${d.v}%</div>`));
+  });
+})();
+
+/* ---------------- matrix ---------------- */
+(function(){
+  const c=$("#matrixRows");
+  const lbl={ok:"Aligned",dr:"Drift",cr:"Critical"};
+  DATA.matrix.forEach(m=>{
+    let cells="";
+    m.cells.forEach(x=> cells+=`<td><span class="cell ${x}">${lbl[x]}</span></td>`);
+    c.appendChild(el("tr",null,`<td><span class="cn">${m.area}</span></td>${cells}`));
+  });
+})();
+
+/* ---------------- findings ---------------- */
+(function(){
+  const c=$("#findingList");
+  DATA.findings.forEach(f=>{
+    const sevTxt=f.sev==="crit"?"Critical":f.sev==="high"?"High":"Medium";
+    c.appendChild(el("div","trigger",
+      `<span class="sev ${f.sev}">${sevTxt}</span>
+       <div class="body"><div class="t-top"><span class="t-name">${f.name}</span></div>
+       <div class="t-act">${f.act}</div></div>`));
+  });
+})();
+
+/* ---------------- gantt ---------------- */
+(function(){
+  const g=$("#gantt");
+  const axis=el("div","axis",
+    `<div></div><div class="ticks"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15</span><span>18</span></div>`);
+  g.appendChild(axis);
+  // phase bands
+  const bands=el("div","phase-bands",
+    `<div class="pb p1" style="width:16.66%"></div><div class="pb p2" style="width:33.34%"></div><div class="pb p3" style="width:50%"></div>`);
+  g.appendChild(bands);
+  DATA.gantt.rows.forEach(r=>{
+    const left=(r.start/18*100), w=(r.dur/18*100);
+    const row=el("div","grow",
+      `<div class="glabel">${r.label}<small>${r.sub} · ${r.dur} mo</small></div>
+       <div class="track"><div class="gbar ${r.p}" style="left:${left}%;width:0%" data-w="${w}">${r.dur} mo</div></div>`);
+    g.appendChild(row);
+  });
+})();
+
+/* ---------------- OKRs ---------------- */
+(function(){
+  const c=$("#okrGrid");
+  DATA.okrs.forEach(o=>{
+    let krs="";
+    o.krs.forEach(k=>{
+      let pct;
+      if(k.inv){ pct = Math.round((k.from-k.now)/(k.from-k.to)*100); }
+      else { pct = Math.round((k.now-k.from)/(k.to-k.from)*100); }
+      pct=Math.max(0,Math.min(100,pct));
+      const cls = pct>=70?"good":pct>=40?"primary":"warn";
+      krs+=`<div class="kr">
+        <div class="krt"><span class="kk">${k.k}</span><span class="kv">${k.from}${k.unit} → ${k.to}${k.unit} · now ${k.now}${k.unit}</span></div>
+        <div class="bar ${cls}"><i style="width:0%" data-w="${pct}"></i></div></div>`;
+    });
+    c.appendChild(el("div","card pad okr",
+      `<div class="otop"><div class="obj">${o.obj}</div><div class="oatt"><b>${o.att}%</b><small>attained</small></div></div>${krs}`));
+  });
+})();
+
+/* ---------------- invest ---------------- */
+(function(){
+  const c=$("#investStrip");
+  DATA.invest.forEach(s=>{
+    c.appendChild(el("div","card istat",
+      `<div class="il">${s.l}</div><div class="iv ${s.cls}">${s.v}</div><div class="ic">${s.c}</div>`));
+  });
+  const v=$("#valueBars");
+  DATA.value.forEach(b=>{
+    v.appendChild(el("div","vb-row",
+      `<div class="vbl">${b.lbl}</div>
+       <div class="vbtrack"><i class="${b.cls}" style="width:0%" data-w="${b.pct}"></i></div>
+       <div class="vbn">${b.n}</div>`));
+  });
+})();
+
+/* ---------------- SVG: risk area chart ---------------- */
+(function(){
+  const W=640,H=240, pad={l:42,r:16,t:18,b:34};
+  const iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+  const xs=DATA.risk.months, ys=DATA.risk.values;
+  const xmax=18, ymax=5;
+  const X=m=>pad.l+(m/xmax)*iw;
+  const Y=v=>pad.t+ih-(v/ymax)*ih;
+  let line="", area="";
+  xs.forEach((m,i)=>{ const x=X(m).toFixed(1), y=Y(ys[i]).toFixed(1); line+=(i?" L":"M")+x+" "+y; });
+  area = line + ` L ${X(xs[xs.length-1]).toFixed(1)} ${(pad.t+ih).toFixed(1)} L ${X(xs[0]).toFixed(1)} ${(pad.t+ih).toFixed(1)} Z`;
+  let grid="", ylab="";
+  for(let v=0; v<=5; v++){ const y=Y(v).toFixed(1); grid+=`<line x1="${pad.l}" y1="${y}" x2="${W-pad.r}" y2="${y}" stroke="#E3DCCD" stroke-width="1"/>`; ylab+=`<text x="${pad.l-9}" y="${(+y+4)}" text-anchor="end" font-family="'IBM Plex Mono',ui-monospace,monospace" font-size="10" fill="#727981">${v}</text>`; }
+  let xlab="", dots="";
+  xs.forEach((m,i)=>{ xlab+=`<text x="${X(m).toFixed(1)}" y="${H-12}" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,monospace" font-size="10" fill="#727981">${m}mo</text>`;
+    dots+=`<circle cx="${X(m).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="3.4" fill="#fff" stroke="#0E5A54" stroke-width="2.2"/>`;
+    dots+=`<text x="${X(m).toFixed(1)}" y="${(Y(ys[i])-11).toFixed(1)}" text-anchor="middle" font-family="'Hanken Grotesk',system-ui,sans-serif" font-weight="700" font-size="10.5" fill="#0E5A54">${ys[i]}</text>`; });
+  $("#riskChart").innerHTML=
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Risk exposure projection">
+      <defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0E5A54" stop-opacity="0.20"/>
+        <stop offset="1" stop-color="#0E5A54" stop-opacity="0.01"/></linearGradient></defs>
+      ${grid}${ylab}
+      <path d="${area}" fill="url(#rg)"/>
+      <path d="${line}" fill="none" stroke="#0E5A54" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+      ${dots}${xlab}
+    </svg>`;
+})();
+
+/* ---------------- SVG: radar ---------------- */
+(function(){
+  const S=360, cx=S/2, cy=S/2+6, R=118, N=DATA.radar.axes.length, max=100;
+  const ang=i=> (-90 + i*360/N) * Math.PI/180;
+  const pt=(i,v)=>{ const r=R*v/max; return [cx+r*Math.cos(ang(i)), cy+r*Math.sin(ang(i))]; };
+  let rings="";
+  [20,40,60,80,100].forEach(v=>{ let p=""; for(let i=0;i<N;i++){const [x,y]=pt(i,v); p+=(i?" ":"")+x.toFixed(1)+","+y.toFixed(1);} rings+=`<polygon points="${p}" fill="none" stroke="#E3DCCD" stroke-width="1"/>`; });
+  let spokes="", labels="";
+  for(let i=0;i<N;i++){ const [x,y]=pt(i,100); spokes+=`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#E3DCCD" stroke-width="1"/>`;
+    const [lx,ly]=pt(i,123); const lines=DATA.radar.axes[i].split("\n");
+    const anchor = Math.abs(lx-cx)<6 ? "middle" : (lx>cx?"start":"end");
+    let tspans=""; lines.forEach((ln,j)=> tspans+=`<tspan x="${lx.toFixed(1)}" dy="${j===0?0:11}">${ln}</tspan>`);
+    labels+=`<text x="${lx.toFixed(1)}" y="${(ly-(lines.length-1)*5).toFixed(1)}" text-anchor="${anchor}" font-family="'Hanken Grotesk',system-ui,sans-serif" font-weight="600" font-size="10.5" fill="#3C444A">${tspans}</text>`; }
+  const poly=(arr)=>{ let p=""; arr.forEach((v,i)=>{const [x,y]=pt(i,v); p+=(i?" ":"")+x.toFixed(1)+","+y.toFixed(1);}); return p; };
+  $("#radarChart").innerHTML=
+    `<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="Control domain maturity radar">
+      ${rings}${spokes}
+      <polygon points="${poly(DATA.radar.target)}" fill="rgba(62,92,118,.10)" stroke="#3E5C76" stroke-width="2" stroke-dasharray="5 4"/>
+      <polygon points="${poly(DATA.radar.current)}" fill="rgba(14,90,84,.16)" stroke="#0E5A54" stroke-width="2.4"/>
+      ${labels}
+    </svg>`;
+})();
+
+/* ---------------- animate bars on load ---------------- */
+window.addEventListener("load",()=>{
+  setTimeout(()=>{ document.querySelectorAll("[data-w]").forEach(i=> i.style.width=i.getAttribute("data-w")+"%"); },120);
+});
+
+/* ---------------- tabs ---------------- */
+document.querySelectorAll(".tab-btn").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    const t=btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b=> b.setAttribute("aria-selected", b===btn?"true":"false"));
+    document.querySelectorAll(".tab-panel").forEach(p=> p.classList.toggle("active", p.dataset.panel===t));
+    document.querySelectorAll(`.tab-panel[data-panel="${t}"] [data-w]`).forEach(i=>{ const w=i.getAttribute("data-w"); i.style.width="0%"; requestAnimationFrame(()=> setTimeout(()=> i.style.width=w+"%",40)); });
+    window.scrollTo({top:0,behavior:"smooth"});
+  });
+});
+</script>
+</body>
+</html>
